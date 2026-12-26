@@ -1,0 +1,10 @@
+.DS_Store
+Thumbs.db
+~$*
+.~lock.*#
+__pycache__/
+*.pyc
+*.inspect.ndjson
+.env
+.env.*
+.venv/
