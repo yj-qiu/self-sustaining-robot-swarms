@@ -1,24 +1,21 @@
 """Study 46. Consolidated steady-state component orders. JSON only.
 
-Read study 22 once, reuse studies 39-42, never add sector case studies to
-the global fleet. All wafer quantities are 300 mm planning equivalents.
+All wafer quantitiesthe global fleet. All wafer quantities are 300 mm planning equivalents.
 """
 from argparse import ArgumentParser
 import json
 from math import ceil, floor, isclose, pi, sqrt
-from openpyxl import load_workbook
 
 if __package__:
-    from .control_resources import upper_layer
-    from .semiconductor_balance import ROOT, fleet, study, drives, layout, MEM, LOGIC, SI_2025_MSI
+    from .control_resources import EXAMPLE, ROUTES
+    from .semiconductor_balance import fleet, study, drives, layout, MEM, LOGIC, SI_2025_MSI
     from .dram_fab import LOT, WPM, disruption
 else:
-    from control_resources import upper_layer
-    from semiconductor_balance import ROOT, fleet, study, drives, layout, MEM, LOGIC, SI_2025_MSI
+    from control_resources import EXAMPLE, ROUTES
+    from semiconductor_balance import fleet, study, drives, layout, MEM, LOGIC, SI_2025_MSI
     from dram_fab import LOT, WPM, disruption
 
 RESERVED=(56000,128000,23000)
-ROWS={'employment_refurb':6,'employment_new':5,'household_refurb':8,'household_new':7}
 AXES={'lower':(2,12),'middle':(5,18),'upper':(8,23)}
 SILICON_300=SI_2025_MSI*1e6/(pi*(150/25.4)**2)
 
@@ -65,18 +62,18 @@ def check_dram(products,u):
     return result
 
 
-def scenario(book,row=6,u=.85,low=.67,spare=.05,axis='middle',storage=4,
+def scenario(direct,route="refurb",u=.85,low=.67,spare=.05,axis='middle',storage=4,
              board_service=0.,moving_group=100):
     if not (0.1<=u<=1 and 0<=low<=1 and 0<=spare<=1 and 0<=board_service<=1
             and storage in (2,4,8) and axis in AXES and 1<=moving_group<=100):
         raise ValueError("Invalid input")
-    base=fleet(book,row,mobile=moving_group)
-    renew=row in (6,8)
+    base=fleet(direct,route,mobile=moving_group)
+    renew=route=="refurb"
     order=study(base,route='refurb' if renew else 'five',server='refurb' if renew else 'replace',
                 utilization=u,low_share=low,spare=spare)
     life=6.2 if renew else 5
-    relay=upper_layer()
-    relay_units=(relay['regional_nodes']+relay['global_nodes'])/life*(1+spare)
+    # Regional and global coordination are outside the local equipment order.
+    relay_units=0
     core=order['finished_units'].copy()
     core['C']+=relay_units
     core['C_ram']+=relay_units*80
@@ -140,21 +137,17 @@ def scenario(book,row=6,u=.85,low=.67,spare=.05,axis='middle',storage=4,
                 +sum(v['protected_wpm'] for v in dram.values()))
 
 
-def evaluate(**kwargs):
-    book=load_workbook(next((ROOT/'research').glob('22_*.xlsx')),data_only=True)
-    try:
-        cases={k:scenario(book,row,**kwargs) for k,row in ROWS.items()}
-        variants={}
-        for k,v in [('axis',AXES),('storage',[2,4,8]),('u',[.84,.85]),('low',[.55,.67]),
-                    ('board_service',[0,.01]),('moving_group',[43,100])]:
-            variants[k]={}
-            for x in v:
-                d=scenario(book,6,**{**kwargs,k:x})
-                variants[k][x]={key:d[key] for key in ('annual','classes','protected_dram','dram',
-                                   'discrete_capacity_ratio','board','other','mixed_wpm_blocks')}
-        return dict(inputs=kwargs,cases=cases,variants=variants)
-    finally:
-        book.close()
+def evaluate(direct=EXAMPLE, **kwargs):
+    cases={route:scenario(direct,route,**kwargs) for route in ROUTES}
+    variants={}
+    for k,v in [('axis',AXES),('storage',[2,4,8]),('u',[.84,.85]),('low',[.55,.67]),
+                ('board_service',[0,.01]),('moving_group',[43,100])]:
+        variants[k]={}
+        for x in v:
+            d=scenario(direct,"refurb",**{**kwargs,k:x})
+            variants[k][x]={key:d[key] for key in ('annual','classes','protected_dram','dram',
+                               'discrete_capacity_ratio','board','other','mixed_wpm_blocks')}
+    return dict(direct=direct,inputs=kwargs,cases=cases,variants=variants)
 
 
 if __name__=='__main__':

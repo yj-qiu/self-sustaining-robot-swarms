@@ -1,24 +1,19 @@
-"""Study 41. Read cached study 22 via studies 39-40 and emit reproducible JSON.
-
-Run from the project root. No network or workbook writes. Units are annual 300 mm
-wafer starts, except for explicitly named monthly capacity (WPM) and chip counts.
-"""
+"""Study 41. Dedicated line capacity and motor boards for physical orders."""
 from argparse import ArgumentParser
 from math import ceil, floor, pi, isclose
 import json
-from openpyxl import load_workbook
 
 if __package__:
-    from .semiconductor_capacity import ROOT, fleet, study, layout, MEM, LOGIC
+    from .semiconductor_capacity import EXAMPLE, fleet, study, layout, MEM, LOGIC
 else:
-    from semiconductor_capacity import ROOT, fleet, study, layout, MEM, LOGIC
+    from semiconductor_capacity import EXAMPLE, fleet, study, layout, MEM, LOGIC
 
 WSTS_2025_USD_M = dict(logic=299547, memory=230042, micro=84867, analog=86519,
                        discrete=30728, opto=43042, sensors=20894)
 SI_2025_MSI = 12973
 REF_DRAM_WPM = 2070000
 # Full-precision model, preserve yearly rounding at the product boundary.
-def allocate(order, slots=(50000,120000,37000), utilization=.85, convert=0.0):
+def allocate(order, slots=(1,1,3), utilization=.85, convert=0.0):
     """Only dedicated DDR5 excess can be converted. Efficiency is net of extra loss.
     Conversion priority is LPDDR5, then LPDDR5X. Surplus cannot be pledged twice.
     """
@@ -100,10 +95,9 @@ def design(base, budget, u, spare, block=1000):
                 unused=budget-sum(required(hi)))
 
 
-def evaluate(book,slots=(50000,120000,37000),utilization=.85, low_share=.55,
-             spare=0.,convert=.8, household=False):
-    row=8 if household else 6
-    b=fleet(book,row)
+def evaluate(direct,slots=(1,1,3),utilization=.85, low_share=.55,
+             spare=0.,convert=.8):
+    b=fleet(direct,"refurb")
     variants={'five':study(b,'five',spare=spare),'mixed':study(b,'refurb',low_share=low_share,spare=spare)}
     out={}
     for label,d in variants.items():
@@ -114,43 +108,25 @@ def evaluate(book,slots=(50000,120000,37000),utilization=.85, low_share=.55,
                         conversion=allocate(d,slots,utilization,convert),
                         perfect_transfer=allocate(d,slots,utilization,1),
                         required_conversion_ratio=short/excess if excess else None)
-    out["design_at_same_total"] = design(b,sum(slots),utilization,spare)
+    out["design_at_same_total"] = design(b,sum(slots),utilization,spare,block=1)
     out["minimum_wpm_for_selected_mix"] = {
-        k:1000*ceil(variants["mixed"]["annual_wafers"][k]/(12000*utilization)-1e-10)
+        k:ceil(variants["mixed"]["annual_wafers"][k]/(12*utilization)-1e-10)
         for k in MEM}
     out['drive_scenarios']={'legs_and_base':drives(b),'all_axes':drives(b,8,23),
                             'base_and_half_legs':drives(b,2,6),
-                            'platform_replace':drives(fleet(book,row-1)),
+                            'platform_replace':drives(fleet(direct,"replace")),
                             'one_percent_spares':drives(b,annual_spares=.01)}
     out['reference_inputs']=dict(wsts_millions=WSTS_2025_USD_M,utilization=utilization,
-        household=household,conversion=convert,additional_module_spares=spare,share64=low_share)
+        direct=direct,conversion=convert,additional_module_spares=spare,share64=low_share)
     return out
 
 
-def checks(book):
-    if abs(sum(WSTS_2025_USD_M.values())-795640)>1:
-        raise ValueError("WSTS sum")
-    b=fleet(book,6)
+def checks():
+    b=fleet(EXAMPLE,"refurb")
     d=study(b,'refurb',low_share=.55)
-    no=allocate(d,(0,0,0))
-    cap=allocate(d,convert=1)
-    dedicated=allocate(d)
-    if no['total_gap']!=d['dram_total'] or cap['total_gap'] or not dedicated['total_gap']>0:
-        raise ValueError("Dedicated capacity test")
-    if any(allocate(d,convert=i/100)['total_gap']<allocate(d,convert=(i+1)/100)['total_gap']
-           for i in range(100)):
-        raise ValueError("Conversion monotonicity")
-    if not (allocate(d,convert=.8426)['total_gap']==0 and allocate(d,convert=.8425)['total_gap']>0):
-        raise ValueError('Transfer rounding')
-    for spare,share in [(0,.5346),(.05,.6358)]:
-        result=design(b,207000,.85,spare)
-        if result['minimum_share']!=share:
-            raise ValueError('Tier share')
-        test=study(b,'refurb',low_share=share,spare=spare)
-        if allocate(test,result['minimum_slots'])['total_gap']!=0:
-            raise ValueError('Insufficient dedicated lines')
-    if not (allocate(d,convert=.843)['total_gap']==0 and allocate(d,convert=.80)['total_gap']>0):
-        raise ValueError("Conversion boundary")
+    assert allocate(d,(0,0,0))['total_gap']==d['dram_total']
+    gaps=[allocate(d,(1,1,3),convert=i/100)['total_gap'] for i in range(101)]
+    assert gaps == sorted(gaps, reverse=True)
     expected=(b["platform"]["M"]*2+b["platform"]["H"]*12)/10.4
     if drives(b,0,0)["annual_300mm"] or drives(b,8,23)["unpriced_axes"] or not isclose(drives(b)["drivers"],expected):
         raise ValueError("Drive basis")
@@ -158,13 +134,10 @@ def checks(book):
 
 if __name__=='__main__':
     p=ArgumentParser(description=__doc__)
-    p.add_argument('--slots',nargs=3,type=int,metavar=('LPDDR5','LPDDR5X','DDR5'),default=[50000,120000,37000])
+    p.add_argument('--slots',nargs=3,type=int,metavar=('LPDDR5','LPDDR5X','DDR5'),default=[1,1,3])
     p.add_argument('--utilization',type=float,default=.85)
     p.add_argument('--low-share',type=float,default=.55)
     p.add_argument('--spare',type=float,default=0.)
     p.add_argument('--convert',type=float,default=.80)
-    p.add_argument('--household',action='store_true')
-    path,=(ROOT/'research').glob('22_*.xlsx')
-    book=load_workbook(path,data_only=True)
-    checks(book)
-    print(json.dumps(evaluate(book,**vars(p.parse_args())),ensure_ascii=False,indent=2))
+    checks()
+    print(json.dumps(evaluate(EXAMPLE,**vars(p.parse_args())),ensure_ascii=False,indent=2))

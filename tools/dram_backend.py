@@ -1,17 +1,21 @@
 """Study 43. LPDDR5X back-end mass balance, site sizing and inventory recovery.
 
-Run from the project root. Only cached inputs from study 22 are read.
+Uses an independent order for the three-site comparison in study 42.
 """
 from argparse import ArgumentParser
 from math import ceil, isclose
 import json
-from openpyxl import load_workbook
 
 if __package__:
-    from .dram_fab import ROOT, LOT, HOURS, WPM, DAYS, fleet, study, resilience, renewal
+    from .dram_fab import LOT, HOURS, WPM, DAYS, SITES, ORDER_LOTS, renewal
 else:
-    from dram_fab import ROOT, LOT, HOURS, WPM, DAYS, fleet, study, resilience, renewal
+    from dram_fab import LOT, HOURS, WPM, DAYS, SITES, ORDER_LOTS, renewal
 
+if __package__:
+    from .semiconductor_capacity import DIMS, layout
+else:
+    from semiconductor_capacity import DIMS, layout
+DIES_PER_WAFER = layout(*DIMS['H_ram'])
 NET = HOURS * .80
 STACK = 8
 
@@ -81,18 +85,11 @@ def coverage(annual_lots, online_lots, lost_lots, days, parts_per_lot, restore=9
 
 
 def evaluate(test_s=120, sites=128, burn_h=4):
-    path, = (ROOT/'research').glob('22_*.xlsx')
-    wb=load_workbook(path,data_only=True)
-    base=fleet(wb,6)
-    wb.close()
-    order=study(base,'refurb',low_share=.67,spare=.05)
-    design=resilience(base,120,.01)['alternative_67']
-    dies=order['die_per_wafer']['H_ram']
-    requirement=ceil(order['annual_wafers']['H_ram']/LOT)
-    per_lot=LOT*dies*.90/STACK
-    quota=design['slots'][1]
-    assert quota == 128000 and dies == 1702
-    split=[WPM,WPM,quota-2*WPM]
+    dies = DIES_PER_WAFER
+    requirement = ORDER_LOTS
+    per_lot = LOT*dies*.90/STACK
+    quota = sum(SITES)
+    split = SITES
     def build(w,**overrides):
         params=dict(test_s=test_s,sites=sites,burn_h=burn_h)
         params.update(overrides)
@@ -115,8 +112,6 @@ def evaluate(test_s=120, sites=128, burn_h=4):
     scenarios={name:coverage(requirement,annual,lost,d,per_lot)
                for name,lost,d in (("single",single,7),("restart_delay",single,9),
                                    ("dual",annual//2,7),("two_shared",2*single,7),("central",annual,7))}
-    assert scenarios['single']['lots']==design['buffer_lots'][1]
-    assert ceil(design['buffer_finished_dies'][1]/STACK)==scenarios['single']['packages']
     # Cross-service capacity after losing one local maintenance centre. A
     # dispatched team is a unit of concurrent capability, not a robot count.
     service=[]

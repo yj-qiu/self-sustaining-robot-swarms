@@ -1,15 +1,12 @@
-"""Control study 39. Read cached values from study 22, emit JSON to stdout.
-Usage: python3 tools/control_resources.py [--mobile 43] [--ap 32]
-The source workbook must have been recalculated. No workbook is edited.
-"""
+"""Control hardware and power for a supplied installed inventory (study 39)."""
 import argparse
 import json
 from math import ceil, isclose
-from pathlib import Path
+if __package__:
+    from .equipment import EXAMPLE, ROUTES, inventory, kwh, load_profile
+else:
+    from equipment import EXAMPLE, ROUTES, inventory, kwh, load_profile
 
-from openpyxl import load_workbook
-
-ROOT = Path(__file__).resolve().parents[1]
 YEAR = 8760
 # Design inputs. Source notes, units and exclusions are in study 39.
 SITE = 100
@@ -19,33 +16,23 @@ AP_W, SMALL_W, LARGE_W = 13, 25, 100
 REGIONS, RATE = 10000, 2500
 
 
-def fleet(book, row, mobile=100, ap=32, *, idle_factor=1, server_scale=1,
+def fleet(direct, route, mobile=100, ap=32, *, idle_factor=1, server_scale=1,
           lifetime=5, qualify=.6, extend=2, colocated=1, mobile_w=PRIMARY):
     if not (1 <= mobile <= 100 and ap >= 1 and 1 <= colocated and mobile*colocated <= 100 and idle_factor >= 0
             and mobile_w > 0 and server_scale > 0 and lifetime > 0 and 0 <= qualify <= 1 and extend >= 0):
         raise ValueError("Check the inputs for study 39")
-    src, parms = book["递推"], book["设备参数"]
-    def units(col):
-        return src[f"{col}{row}"].value * 1e4
-    if src[f"H{row}"].value != "有效":
-        raise ValueError("Source scenario invalid")
-    population = dict(S=units("B"), M=units("C")+units("J"), H=units("D"), F=units("I"))
-    embedded, new, whole = {}, {}, 0
-    for i, (key, count) in enumerate(population.items(), 5):
-        h = parms[f"E{i}"].value
+    support = inventory(direct, route)
+    population, new = support["installed"], support["new"]
+    embedded, whole = {}, 0
+    for key, count in population.items():
+        h, active, rest = load_profile(key)
         run, idle = POWER[key]
         if key in ("M", "H"):
             idle *= idle_factor
-        if not (0 <= h <= YEAR and count >= 0 and run <= 1000*parms[f"L{i}"].value
-                and idle <= 1000*parms[f"M{i}"].value):
-            raise ValueError("Power or stock exceeds parent budget")
+        if not (0 <= h <= YEAR and run <= 1000*active and idle <= 1000*rest):
+            raise ValueError("Controller exceeds device power budget")
         embedded[key] = count * (run*h + idle*(YEAR-h)) / 1e12
-        whole += count * parms[f"G{i+9}"].value / 1e9
-        coefficient = "B" if row in (5, 7) else "C"
-        new[key] = count * parms[f"{coefficient}{i+9}"].value
-    if not (isclose(whole, src[f"N{row}"].value) and
-            isclose(sum(new.values()), units("L"))):
-        raise ValueError("Study 22 reconciliation failed")
+        whole += count * kwh(key) / 1e9
     fixed = population["S"]+population["F"]
     moving = population["M"]+population["H"]
     wired = ceil(fixed/SITE)
@@ -62,7 +49,7 @@ def fleet(book, row, mobile=100, ap=32, *, idle_factor=1, server_scale=1,
     server = (wired*(PRIMARY+BACKUP)+mobile_pairs*(mobile_w+BACKUP))*YEAR*server_scale/1e12
     network = (aps*AP_W+small*SMALL_W+large*LARGE_W)*YEAR/1e12
     digital = sum(embedded.values())
-    return dict(scenario=src[f"A{row}"].value, mobile=mobile, per_ap=ap,
+    return dict(scenario=route, support=support, mobile=mobile, per_ap=ap,
                 platform=population, installed=sum(population.values()), module_new=new,
                 mobile_modules=moving, mobile_new=new["M"]+new["H"],
                 embedded_TWh=embedded, onboard_TWh=digital, whole_TWh=whole,
@@ -88,20 +75,20 @@ def upper_layer(rate=RATE):
                 TWh=pairs*(PRIMARY+BACKUP)*YEAR/1e12)
 
 
-def check(book):
-    base = fleet(book, 6)
-    sparse = fleet(book, 6, 43)
+def check():
+    base = fleet(EXAMPLE, "refurb")
+    sparse = fleet(EXAMPLE, "refurb", 43)
     if not (base["stock"]["server"] < sparse["stock"]["server"] and
             base["stock"]["switch48"] == sparse["stock"]["switch48"] and
             base["onboard_TWh"] == sparse["onboard_TWh"]):
         raise ValueError("Site comparison failed")
-    pooled = fleet(book, 6, 43, colocated=2)
+    pooled = fleet(EXAMPLE, "refurb", 43, colocated=2)
     if not (pooled["network_TWh"] == sparse["network_TWh"] and
             base["stock"]["server"] < pooled["stock"]["server"] < sparse["stock"]["server"]):
         raise ValueError("Invalid pooling comparison")
-    if fleet(book, 6, ap=16)["stock"]["AP"]*4 != base["stock"]["AP"]*7:
+    if fleet(EXAMPLE, "refurb", ap=16)["stock"]["AP"]*4 != base["stock"]["AP"]*7:
         raise ValueError("AP capacity rounding failed")
-    if fleet(book, 6, qualify=0)["refurb_new_year"] != base["replace_year"]:
+    if fleet(EXAMPLE, "refurb", qualify=0)["refurb_new_year"] != base["replace_year"]:
         raise ValueError("Refurbishment boundary failed")
     if not isclose(base["combined_TWh"]-base["whole_TWh"],base["offboard_TWh"]):
         raise ValueError("Double-counted embedded power")
@@ -121,8 +108,6 @@ if __name__ == "__main__":
     p.add_argument("--qualify",type=float,default=.6)
     p.add_argument("--extend",type=float,default=2)
     args = vars(p.parse_args())
-    source, = (ROOT/"research").glob("22_*.xlsx")
-    book = load_workbook(source,data_only=True)
-    check(book)
-    print(json.dumps(dict(cases=[fleet(book,r,**args) for r in range(5,9)],
-                          relay=upper_layer()),ensure_ascii=False,indent=2))
+    check()
+    print(json.dumps(dict(example=EXAMPLE, cases=[fleet(EXAMPLE,r,**args) for r in ROUTES],
+                          separate_relay_example=upper_layer()),ensure_ascii=False,indent=2))

@@ -12,7 +12,7 @@ else:
     import dram_fab as fab, dram_backend as back
     from semiconductor_capacity import DIMS, layout
 
-SITES = (45000, 45000, 38000)
+SITES = fab.SITES
 DIES = layout(*DIMS['H_ram'])
 
 

@@ -8,3 +8,10 @@ __pycache__/
 .env
 .env.*
 .venv/
+
+# Private working notes and local handover archives
+/research/本地工作/
+/research/研究纲领.md
+/research/研究路线图.md
+/research/决策记录.md
+*交接*.zip

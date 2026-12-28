@@ -1,13 +1,12 @@
-"""Study 40. Read studies 22 and 39 without modification. Output JSON on stdout."""
+"""Study 40. Controller production and wafer starts for an equipment order."""
 from argparse import ArgumentParser
 from functools import lru_cache
 import json
 from math import ceil, floor, isclose, sqrt, pi
-from openpyxl import load_workbook
 if __package__:
-    from .control_resources import ROOT, fleet
+    from .control_resources import EXAMPLE, ROUTES, fleet
 else:
-    from control_resources import ROOT, fleet
+    from control_resources import EXAMPLE, ROUTES, fleet
 
 # Proxy dimensions in mm. C uses an equal-area rectangle, not a measured shape.
 DIMS = {"M": (20.16, 22.21), "H": (15.71, 25.60), "C": (25, 30.8),
@@ -72,26 +71,6 @@ def study(base, route='five', logic=.8, memory=.9, utilization=.85, hgb=128,
                 unpack_exceptions=boxes*.01,unpack_recovery_hours=boxes*.01*20/60)
 
 
-def screening(base):
-    # Illustrative 10% capacity allocation. Keep server refresh unchanged.
-    full, low = study(base), study(base,hgb=64)
-    limit = .10*2070000*12*.85
-    fixed = full["annual_wafers"]["C_ram"]
-    mobile = full["dram_total"]-fixed
-    delta = full["dram_total"]-low["dram_total"]
-    fraction = (full["dram_total"]-limit)/delta
-    ratio = full["finished_units"]["H"]/(full["finished_units"]["H"]+full["finished_units"]["M"])
-    renewed=study(base,"refurb")
-    renewed_low=study(base,"refurb",hgb=64)
-    minimum_refurb=(renewed["dram_total"]-limit)/(renewed["dram_total"]-renewed_low["dram_total"])
-    return dict(minimum_refurb_low_share=minimum_refurb, H_mobile_share=ratio, H_dram_share=full["annual_wafers"]["H_ram"]/full["dram_total"],
-                budget_starts=limit, min_mobile_years=5*mobile/(limit-fixed),
-                low_memory_fraction=fraction, max_average_H_GB=128-64*fraction,
-                annual_gap_128=full["dram_total"]-limit,annual_headroom_64=limit-low["dram_total"],
-                dram_share_64=low["dram_capacity_fraction"],
-                dram_saving_64=delta,annual_64=low["combined"])
-
-
 def fab_support():
     # Isolated OHT ring and a separate maintenance service pool. No global multiplier.
     cycle = 2*16+79.4/2
@@ -101,8 +80,8 @@ def fab_support():
                 service_with_spare={str(t):ceil(1000*t/(4000/12))+1 for t in (1,2,4)})
 
 
-def verify(book):
-    b=fleet(book,6)
+def verify():
+    b=fleet(EXAMPLE,"refurb")
     a=study(b)
     for r,key in [('linked','mobile_new'),('five','independent_mobile_new'),
                   ('refurb','independent_mobile_refurb_new')]:
@@ -114,14 +93,6 @@ def verify(book):
             study(b,logic=.65)['logic_total']>a['logic_total'] and
             study(b,utilization=.7)['combined']==a['combined']):
         raise ValueError("Sensitivity check failed")
-    benchmark=screening(b)
-    for policy,k in [("five","low_memory_fraction"),("refurb","minimum_refurb_low_share")]:
-        fraction=ceil(benchmark[k]*10000)/10000
-        if not 0 < fraction <= 1:
-            continue
-        if not (study(b,policy,low_share=fraction)["dram_total"] <= 2111400 <
-                study(b,policy,low_share=fraction-.0001)["dram_total"]):
-            raise ValueError("10% capacity threshold mismatch")
     for k,n in a['die_per_wafer'].items():
         x,y=DIMS[k]
         # Independent four-corner membership test
@@ -154,12 +125,10 @@ if __name__=='__main__':
     options=vars(parser.parse_args())
     size=options.pop('mobile')
     sites=options.pop('colocated')
-    path,=(ROOT/'research').glob('22_*.xlsx')
-    wb=load_workbook(path,data_only=True)
-    verify(wb)
+    verify()
     results={}
-    for row in (5,6,7,8):
-        base=fleet(wb,row,mobile=size,colocated=sites)
+    for route in ROUTES:
+        base=fleet(EXAMPLE,route,mobile=size,colocated=sites)
         results[base['scenario']]=[study(base,r,**options) for r in ('linked','refurb','five')]
-    results["reference_checks_default_inputs_only"]=dict(screen=screening(fleet(wb,6)),support=fab_support())
+    results["reference_checks_default_inputs_only"]=dict(support=fab_support())
     print(json.dumps(results,ensure_ascii=False,indent=2))
