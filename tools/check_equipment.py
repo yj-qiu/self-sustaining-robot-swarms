@@ -1,12 +1,12 @@
 """Validate the equipment-to-supply chain without any occupational inputs."""
 from math import ceil, isclose
-from equipment import EXAMPLE, ROUTES, inventory, load_profile
-from control_resources import fleet
-from semiconductor_plan import scenario
-from electricity_demand import estimate
-from electricity_supply import supply
-import dram_fab
-import dram_backend
+from S02_301_equipment import EXAMPLE, ROUTES, inventory, load_profile
+from S01_301_control_resources import fleet
+from G10_307_semiconductor_plan import scenario
+from D10_301_electricity_demand import estimate
+from D10_305_electricity_supply import supply
+import G10_303_dram_fab
+import G10_304_dram_backend
 
 
 def verify(order, route):
@@ -38,8 +38,8 @@ if __name__ == "__main__":
         for route in ROUTES:
             verify(example, route)
     assert inventory(EXAMPLE, "refurb")["installed"] == dict(S=10000, M=10196, H=1000, F=22)
-    fab = dram_fab.evaluate(cycle_days=120)
-    backend = dram_backend.evaluate()
+    fab = G10_303_dram_fab.evaluate(cycle_days=120)
+    backend = G10_304_dram_backend.evaluate()
     assert fab["shocks"][1]["remaining_lots"] == 100
     assert fab["shocks"][1]["buffer_for_delivery_gap_lots"] == backend["coverage"]["single"]["lots"]
     print("OK: 5 inventories, 2 renewal policies, 3-site DRAM balance")

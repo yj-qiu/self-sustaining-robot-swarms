@@ -4,30 +4,32 @@
 
 **全球设备规模尚待核算。** 各行业从地区交付量、质量与时限出发，确定工艺、设施和设备，再核对仍需人工介入的环节。集群自身的制造、控制、维护和恢复能力分别设计。计算程序附带的测试清单仅用于检验计算关系。
 
+[按行业查阅](sectors/README.md) · [共用系统](systems/README.md) · [研究边界与核算方法](research/R00-004_研究边界与核算方法.md) · [旧册号索引](research/R00-003_历史册号索引.md) · [复算程序](tools/README.md)
+
 ## 当前研究成果
 
-**[电力供应与用电规划 · 阶段研究](sectors/electricity/README.md)**　[全球发电需求与电力设备稳态更新](sectors/electricity/studies/51_全球发电需求与电力设备稳态更新_v0.1.md) · [复算程序](tools/electricity_supply.py)
+**[电力供应与用电规划 · 阶段研究](sectors/D10-electricity/README.md)**　[全球发电需求与电力设备稳态更新](sectors/D10-electricity/studies/D10-009_全球发电需求与电力设备稳态更新_v0.1.md) · [复算程序](tools/D10_305_electricity_supply.py)
 
-第 47–51 册从终端用电、充电调度和生产移峰推到发电侧，分别核算现有电力设备的更新需求和供电规模变化带来的额外订单。
+D10 电力专题从终端用电、充电调度和生产移峰推到发电侧，分别核算现有电力设备的更新需求和供电规模变化带来的额外订单。
 
-**[第 46 册　全球机器人集群半导体生产方案 v0.1](reports/semiconductors/46_全球机器人集群半导体生产方案_v0.1.md)**
+**[G10-001　全球机器人集群半导体生产方案 v0.1](reports/G10-semiconductors/G10-001_全球机器人集群半导体生产方案_v0.1.md)**
 
 从给定的设备清单推导主控、存储和驱动器件订单。另以三地晶圆厂为例，核对封测、备件、工艺设备更新和中断期间的库存。
 
-**[全球自维持机器人集群控制与管理体系设计 v1.0](reports/global/38_全球自维持机器人集群控制与管理体系设计_v1.0.md)**
+**[全球自维持机器人集群控制与管理体系设计 v1.0](reports/global/S01-001_全球自维持机器人集群控制与管理体系设计_v1.0.md)**
 
 以液乳工厂、区域冷链和全球乳粉调运为例，核算设备共享、局部黑启动及跨区调度对产能和库存的影响。
 
-[**报告目录**](reports/README.md) · [**全球乳业机器人全替代方案 · 报告摘要**](reports/A03-dairy/SUMMARY.md)
+[**报告目录**](reports/README.md) · [**全球乳业机器人全替代方案 · 报告摘要**](reports/A03-dairy/A03-005_乳业报告摘要.md)
 
 | 研究对象 | 设计报告 | 定量模型 | 研究状态 |
 |---|---|---|---|
-| [A03 乳业](sectors/A03-dairy/README.md) | [全球乳业生产与流通系统的机器人替代方案 v1.1](reports/A03-dairy/18_全球乳业机器人替代方案_v1.1.md) | [乳业替代与年度订单 v1.0](sectors/A03-dairy/model/17_全球乳业替代与年度订单_v1.0.xlsx) | 已完成基准设备配置、年度更新及 17 项例外任务测算 |
-| [半导体](sectors/semiconductors/README.md) | [全球机器人集群半导体生产方案 v0.1](reports/semiconductors/46_全球机器人集群半导体生产方案_v0.1.md) | [分产品订单与产能复算](tools/semiconductor_plan.py) | 按机型核对器件与投片量，检验 LPDDR5X 三地供应方案 |
+| [A03 乳业](sectors/A03-dairy/README.md) | [全球乳业生产与流通系统的机器人替代方案 v1.1](reports/A03-dairy/A03-001_全球乳业机器人替代方案_v1.1.md) | [乳业替代与年度订单 v1.0](sectors/A03-dairy/model/A03-002_全球乳业替代与年度订单_v1.0.xlsx) | 已完成基准设备配置、年度更新及 17 项例外任务测算 |
+| [G10 半导体](sectors/G10-semiconductors/README.md) | [全球机器人集群半导体生产方案 v0.1](reports/G10-semiconductors/G10-001_全球机器人集群半导体生产方案_v0.1.md) | [分产品订单与产能复算](tools/G10_307_semiconductor_plan.py) | 按机型核对器件与投片量，检验 LPDDR5X 三地供应方案 |
 
 乳业报告附录 A 给出工作表、单元格与复核方法，附录 B 列出资料来源。报告与工作簿独立编号。v1.1 修订了正文和证据解释，仍使用 v1.0 的默认测算。
 
-**乳业专项补充**　[剩余劳动与设备增量设计 v1.2](reports/A03-dairy/19_乳业剩余劳动与设备增量设计_v1.2.md) · [异常任务与新增设备计算表](sectors/A03-dairy/model/20_乳业异常任务与新增设备_v1.2.xlsx)
+**乳业专项补充**　[剩余劳动与设备增量设计 v1.2](reports/A03-dairy/A03-003_乳业剩余劳动与设备增量设计_v1.2.md) · [异常任务与新增设备计算表](sectors/A03-dairy/model/A03-004_乳业异常任务与新增设备_v1.2.xlsx)
 
 将基础报告表 12 的 11 类人工介入拆为 17 项任务，分别核算现场设备、运输支援与年度更新。第 20 册为设计情景，部分配套与原订单重合，汇总前按第 19 册核对。
 
@@ -35,9 +37,9 @@
 
 | 研究任务 | 入口 |
 |---|---|
-| 研究边界、核算方法与各阶段成果 | [研究约定与资料索引](research/00_研究约定与进度.md) |
-| 全球需求及统计依据 | [数据来源与口径](research/01_数据来源与口径.md) · [需求清单与工时核算](research/02_需求清单与工时核算_v0.1.xlsx) |
-| 行业设计与案例 | [乳业分系统目录](sectors/A03-dairy/README.md) · [半导体制造与供应](sectors/semiconductors/README.md) · [电力供应与用电规划](sectors/electricity/README.md) |
+| 研究边界、核算方法与各阶段成果 | [研究约定与资料索引](research/README.md) |
+| 全球需求及统计依据 | [数据来源与口径](archive/X01-baseline/X01-001_数据来源与口径.md) · [需求清单与工时核算](archive/X01-baseline/X01-002_需求清单与工时核算_v0.1.xlsx) |
+| 行业设计与案例 | [乳业分系统目录](sectors/A03-dairy/README.md) · [半导体制造与供应](sectors/G10-semiconductors/README.md) · [电力供应与用电规划](sectors/D10-electricity/README.md) |
 | 跨行业共用设备与制造 | [机械更新、通用机器人和零部件制造](systems/README.md) |
 
 ## 核算原则
@@ -49,10 +51,10 @@
 
 ## 复算集群自身的需求
 
-[设备清单与更新参数](tools/equipment.py)给出机型、运行时数、寿命和维护负荷假设。[控制设施](research/39_控制系统硬件与用电需求试算_v0.1.md)说明制造工位和维修平台如何计入自身的更新需求。运行 `python3 tools/check_equipment.py` 可检查支撑设备数量、控制功耗、芯片订单和发电平衡。逐台充电排程另需 SciPy。
+[设备清单与更新参数](tools/S02_301_equipment.py)给出机型、运行时数、寿命和维护负荷假设。[控制设施](systems/control/S01-002_控制系统硬件与用电需求试算_v0.1.md)说明制造工位和维修平台如何计入自身的更新需求。运行 `python3 tools/check_equipment.py` 可检查支撑设备数量、控制功耗、芯片订单和发电平衡。逐台充电排程另需 SciPy。
 
 ## 文件维护
 
-正式报告与摘要按行业集中存放在 [报告目录](reports/README.md)，采用 Markdown 格式。专题研究与工作簿存放在各行业目录，历次版本通过 Git 提交记录查阅。文件编号用于定位历次研究成果，新增研究沿用现有行业编号。
+正式报告与摘要按行业集中存放在 [报告目录](reports/README.md)，采用 Markdown 格式。专题研究与工作簿存放在各行业目录，历次版本通过 Git 提交记录查阅。研究文件采用行业或系统编号加三位文件号，程序模块使用下划线。版本单独标明。旧册号保留作交叉检索。
 
 运行 `python3 tools/check.py` 可检查相对链接、工作簿容器及核心工作表是否完整。检查只使用 Python 标准库，不会改写工作簿。乳业基础报告附录 A 列出乳业数值复核方法。运行 `python3 tools/check_control.py` 可复核控制专题主要结果，需安装 openpyxl。

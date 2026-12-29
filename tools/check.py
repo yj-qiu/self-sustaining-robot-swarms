@@ -30,7 +30,7 @@ for book in sorted(ROOT.rglob('*.xlsx')):
             sheets += len(names)
             if not names or len(set(names)) != len(names):
                 errors.append(f'Invalid worksheets: {book.name}')
-            if book.name.startswith('17_'):
+            if book.name.startswith('A03-002_'):
                 required = {'乳业总览', '全乳平衡', '乳成分', '人工余量', '设备订单', '资源订单', '地区需求', '异常与补位'}
                 if len(names) != 24 or not required.issubset(names):
                     errors.append(f'Missing baseline sheets: {book.name}')
@@ -38,6 +38,28 @@ for book in sorted(ROOT.rglob('*.xlsx')):
         errors.append(f'{book.name}: {exc}')
 if not (ROOT / 'README.md').is_file() or not books:
     errors.append('Missing project entry point or workbooks')
+# Keep identifiers unique across reports, studies and the programs that use them.
+seen = {}
+for folder in ('reports', 'research', 'sectors', 'systems', 'tools', 'archive'):
+    for item in (ROOT / folder).rglob('*'):
+        if not item.is_file() or item.suffix not in {'.md', '.py', '.xlsx', '.csv'}:
+            continue
+        if item.name in {'README.md', 'check.py', 'check_control.py', 'check_equipment.py'}:
+            continue
+        if '本地工作' in item.parts:
+            continue
+        match = re.match(r'^([A-Z][0-9]{2})[-_]([0-9]{3,})_', item.name)
+        if not match:
+            errors.append(f'Unnumbered file: {item.relative_to(ROOT)}')
+            continue
+        code = '-'.join(match.groups())
+        if code in seen:
+            errors.append(f'Duplicate identifier {code}: {item.name}, {seen[code]}')
+        seen[code] = item.name
+        for part in item.relative_to(ROOT).parts[:-1]:
+            prefix = re.match(r'^([A-Z][0-9]{2})-', part)
+            if prefix and prefix[1] != match[1]:
+                errors.append(f'Wrong sector: {item.relative_to(ROOT)}')
 if errors:
     raise SystemExit('\n'.join(errors))
 print(f'OK: {links} local links, {books} workbooks, {sheets} worksheets')

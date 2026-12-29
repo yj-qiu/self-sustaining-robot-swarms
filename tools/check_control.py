@@ -19,8 +19,8 @@ def check(x, y):
     if not isclose(x, y, abs_tol=1e-6, rel_tol=1e-10):
         raise ValueError(f'{x} differs from {y}')
 
-world = read(ROOT/'sectors/A03-dairy/model',17)['区域调运']
-gpu, cell, plant, region, cross = [read(ROOT/'research',i) for i in (29,31,33,35,37)]
+world = read(ROOT/'sectors/A03-dairy/model','A03-002')['区域调运']
+gpu, cell, plant, region, cross = [read(ROOT/'systems/control',i) for i in ('S01-003','S01-006','S01-008','S01-010','S01-012')]
 for i, (horizon, count) in enumerate([(10,2),(20,8)]):
     loads = []
     for size, ms in enumerate([73,109.8,142.4,177.5,211.1],1):
